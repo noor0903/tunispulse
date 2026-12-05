@@ -70,3 +70,31 @@ def window_traffic(clean_df):
     return agg.select(F.col("w.start").alias("window_start"),
                       F.col("w.end").alias("window_end"),
                       "zone", "avg_speed_kmh", "min_speed_kmh", "avg_vehicles", "n_events")
+
+
+def clean_air(df):
+    """Écarte les valeurs manquantes ou aberrantes, puis supprime les doublons."""
+    valid = (F.col("zone").isNotNull() & F.col("event_time").isNotNull()
+             & F.col("pm25").isNotNull() & F.col("pm10").isNotNull() & F.col("no2").isNotNull()
+             & F.col("pm25").between(0, 500))
+    return (df.filter(valid)
+              .withWatermark("event_time", "5 minutes")
+              .dropDuplicates(["zone", "event_time"]))
+
+
+def clean_weather(df):
+    valid = (F.col("zone").isNotNull() & F.col("event_time").isNotNull()
+             & F.col("temp_c").isNotNull() & F.col("rain_mm").isNotNull() & F.col("wind_kmh").isNotNull()
+             & F.col("temp_c").between(-10, 55)
+             & (F.col("rain_mm") >= 0) & (F.col("wind_kmh") >= 0))
+    return (df.filter(valid)
+              .withWatermark("event_time", "5 minutes")
+              .dropDuplicates(["zone", "event_time"]))
+
+
+def join_streams(traffic_c, air_c, weather_c):
+    """Jointure trafic + pollution + météo, par zone et par instant."""
+    t = traffic_c.select("event_id", "event_time", "zone", "vehicle_count", "avg_speed_kmh")
+    a = air_c.select("zone", "event_time", "pm25", "pm10", "no2")
+    w = weather_c.select("zone", "event_time", "temp_c", "rain_mm", "wind_kmh")
+    return t.join(a, ["zone", "event_time"], "inner").join(w, ["zone", "event_time"], "inner")
