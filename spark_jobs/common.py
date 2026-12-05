@@ -57,3 +57,16 @@ def clean_traffic(df):
     return (df.filter(valid)
               .withWatermark("event_time", "5 minutes")
               .dropDuplicates(["event_id", "event_time"]))
+
+
+def window_traffic(clean_df):
+    """Agrégats par zone sur des fenêtres de 5 min glissant toutes les 1 min."""
+    agg = (clean_df
+           .groupBy(F.window("event_time", "5 minutes", "1 minute").alias("w"), "zone")
+           .agg(F.round(F.avg("avg_speed_kmh"), 1).alias("avg_speed_kmh"),
+                F.round(F.min("avg_speed_kmh"), 1).alias("min_speed_kmh"),
+                F.round(F.avg("vehicle_count"), 1).alias("avg_vehicles"),
+                F.count("*").alias("n_events")))
+    return agg.select(F.col("w.start").alias("window_start"),
+                      F.col("w.end").alias("window_end"),
+                      "zone", "avg_speed_kmh", "min_speed_kmh", "avg_vehicles", "n_events")
