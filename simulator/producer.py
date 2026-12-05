@@ -11,12 +11,16 @@ from scenarios import SCENARIO_TYPES, ScenarioManager
 
 
 def parse_inject(text):
-    """'3:accident:Lac 1:10' -> (3, 'accident', 'Lac 1', 10)
-    = au pas n°3, accident dans la zone Lac 1, pendant 10 minutes simulées."""
-    tick, kind, zone, duration = text.split(":", 3)
+    """'3:accident:Lac 1:10' ou '3:sensor_fault:Ariana:5:outlier'
+    = au pas n°3, scénario dans la zone, pendant N minutes (mode facultatif)."""
+    parts = text.split(":")
+    if len(parts) < 4:
+        raise argparse.ArgumentTypeError("format attendu : pas:type:zone:durée[:mode]")
+    tick, kind, zone, duration = parts[:4]
     if kind not in SCENARIO_TYPES:
         raise argparse.ArgumentTypeError(f"scénario inconnu : {kind} ({SCENARIO_TYPES})")
-    return int(tick), kind, zone, int(duration)
+    params = {"mode": parts[4]} if len(parts) > 4 else {}
+    return int(tick), kind, zone, int(duration), params
 
 
 def maybe_missing(topic, msg, rng, rate):
@@ -103,9 +107,9 @@ def main():
             tick += 1
 
             # 1) scénarios demandés en ligne de commande pour ce pas
-            for t, kind, zone_name, duration in args.inject:
+            for t, kind, zone_name, duration, params in args.inject:
                 if t == tick:
-                    inc = manager.inject(kind, zone_name, ts, duration)
+                    inc = manager.inject(kind, zone_name, ts, duration, **params)
                     print(f"  >> scénario injecté : {kind} sur {zone_name}, "
                           f"{inc.start.time()} -> {inc.end.time()}")
 
