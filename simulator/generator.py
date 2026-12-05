@@ -30,47 +30,82 @@ def load_level(ts, zone):
     return max(0.0, min(load, 1.0))
 
 
-def make_events(ts, zone, rng, n):
+def make_events(ts, zone, rng, n, incidents=(), last_traffic=None):
     """Retourne (traffic, air_quality, weather) pour une zone à l'instant ts."""
     load = load_level(ts, zone)
     h = ts.hour + ts.minute / 60
     iso = ts.isoformat()
+    name = zone["name"]
 
+    # --- valeurs de base (tous les tirages aléatoires sont toujours faits,
+    #     avec ou sans incident, pour que le flux de base reste identique)
     vehicles = max(0, round(zone["capacity"] * load + rng.gauss(0, 0.05 * zone["capacity"])))
     speed = max(5.0, zone["free_flow_kmh"] * (1 - 0.7 * load ** 1.5) + rng.gauss(0, 2.0))
+    pm25 = max(1.0, 12 + 25 * load * zone["pollution_factor"] + rng.gauss(0, 2.0))
+    pm10 = pm25 * 1.6 + rng.gauss(0, 3)
+    no2 = max(1.0, 15 + 40 * load * zone["pollution_factor"] + rng.gauss(0, 3))
+    temp = 16 + 8 * math.sin((h - 9) / 24 * 2 * math.pi) + rng.gauss(0, 0.3)
+    wind = max(0.0, 12 + rng.gauss(0, 3))
+    rain_noise = rng.gauss(0, 1)
+    rain_mm = 0.0
+
+    # --- effets des incidents actifs
+    kinds = {i.type: i for i in incidents}
+    if "accident" in kinds:
+        speed *= 0.35
+        vehicles = round(vehicles * 1.1)
+    if "rain" in kinds:
+        speed *= 0.7
+        rain_mm = round(max(0.5, 4 + rain_noise), 1)
+    if "local_event" in kinds:
+        vehicles = round(vehicles * 1.8)
+        speed *= 0.6
+    if "pollution" in kinds:
+        pm25 += 40
+        pm10 += 60
+        no2 += 15
+
+    fault = kinds.get("sensor_fault")
+    if fault:
+        mode = fault.params.get("mode", "null")
+        if mode == "null":
+            vehicles, speed = None, None
+        elif mode == "frozen" and last_traffic is not None and name in last_traffic:
+            vehicles, speed = last_traffic[name]
+        elif mode == "outlier":
+            speed = 999.0
+    elif last_traffic is not None:
+        last_traffic[name] = (vehicles, speed)
+
     traffic = {
         "event_id": f"{zone['sensor_id']}-{n}",
         "ts": iso,
-        "zone": zone["name"],
+        "zone": name,
         "lat": zone["lat"],
         "lon": zone["lon"],
         "vehicle_count": vehicles,
-        "avg_speed_kmh": round(speed, 1),
+        "avg_speed_kmh": None if speed is None else round(speed, 1),
         "sensor_id": zone["sensor_id"],
     }
-
-    pm25 = max(1.0, 12 + 25 * load * zone["pollution_factor"] + rng.gauss(0, 2.0))
     air = {
         "ts": iso,
-        "zone": zone["name"],
+        "zone": name,
         "pm25": round(pm25, 1),
-        "pm10": round(pm25 * 1.6 + rng.gauss(0, 3), 1),
-        "no2": round(max(1.0, 15 + 40 * load * zone["pollution_factor"] + rng.gauss(0, 3)), 1),
+        "pm10": round(pm10, 1),
+        "no2": round(no2, 1),
     }
-
-    temp = 16 + 8 * math.sin((h - 9) / 24 * 2 * math.pi) + rng.gauss(0, 0.3)
     weather = {
         "ts": iso,
-        "zone": zone["name"],
+        "zone": name,
         "temp_c": round(temp, 1),
-        "rain_mm": 0.0,
-        "wind_kmh": round(max(0.0, 12 + rng.gauss(0, 3)), 1),
+        "rain_mm": rain_mm,
+        "wind_kmh": round(wind, 1),
     }
     return traffic, air, weather
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Simulateur TunisPulse")
+    parser = argparse.ArgumentParser(description="Simulateur TunisPulse (affichage console)")
     parser.add_argument("--seed", type=int, default=42, help="graine aléatoire")
     parser.add_argument("--ticks", type=int, default=3, help="nombre de pas de temps")
     parser.add_argument("--start", default="2026-12-07T07:30:00", help="date de départ simulée")
