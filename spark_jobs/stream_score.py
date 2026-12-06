@@ -1,5 +1,6 @@
 import sys
 import shutil
+import time  # AJOUT
 import traceback
 
 sys.path.insert(0, "/opt/ml")
@@ -52,6 +53,7 @@ def make_batch_function(engine):
     stats = {"rows": 0, "alerts": 0, "preds": 0}
 
     def score_batch(batch_df, batch_id):
+        t_start = time.time()  # AJOUT
         try:
             pdf = batch_df.select("event_time", "zone", "vehicle_count", "avg_speed_kmh",
                                   "pm25", "rain_mm").toPandas()
@@ -71,7 +73,7 @@ def make_batch_function(engine):
             stats["rows"] += len(pdf)
             stats["alerts"] += len(alerts)
             stats["preds"] += len(preds)
-            print(f"[lot {batch_id}] {len(pdf)} lignes | {len(alerts)} alerte(s) | {len(preds)} prédiction(s) "
+            print(f"[lot {batch_id}] {len(pdf)} lignes en {time.time() - t_start:.1f} s | {len(alerts)} alerte(s) | {len(preds)} prédiction(s) "  # MODIFIÉ
                   f"| cumul : {stats['rows']} lignes, {stats['alerts']} alertes, {stats['preds']} prédictions",
                   flush=True)
             for a in alerts:
