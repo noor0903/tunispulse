@@ -22,3 +22,6 @@ xgboost==3.4.1
 streamlit
 plotly
 pytest
+streamlit
+plotly
+pytest
