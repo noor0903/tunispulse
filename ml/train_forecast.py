@@ -150,9 +150,12 @@ def main():
     imp = pd.Series(fitted[best].feature_importances_, index=FEATURES).sort_values(ascending=False)
     print("\nVariables les plus utiles :", ", ".join(f"{k} ({v:.2f})" for k, v in imp.head(6).items()))
     report["importance"] = {k: float(v) for k, v in imp.head(10).items()}
-    plot_example(test, preds[best], best, REPORTS / "forecast_vs_real.png")
+    try:
+        plot_example(test, preds[best], best, REPORTS / "forecast_vs_real.png")
+    except ImportError:
+        print("(matplotlib absent : graphique ignoré)")
     (REPORTS / "forecast_report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"Rapport : {REPORTS / 'forecast_report.json'} | Graphique : {REPORTS / 'forecast_vs_real.png'}")
+    print(f"Rapport : {REPORTS / 'forecast_report.json'}")
     print(f"(durée totale {time.time() - t_start:.0f} s)")
 
 

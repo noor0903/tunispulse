@@ -20,6 +20,7 @@ class ZoneState:
         self.pm25 = deque(maxlen=window)
         self.prev = None          # (vitesse, véhicules) précédents
         self.frozen_run = 0       # nombre de mesures identiques consécutives
+        self.missing_run = 0      # nombre de mesures manquantes consécutives
         self.hold = 0             # durée de l'alerte en cours
 
 
@@ -32,6 +33,7 @@ class StreamingDetector:
         self.max_hold = max_hold
         self.max_speed = max_speed
         self.frozen_steps = frozen_steps
+        self.missing_steps = 2    # 2 mesures manquantes de suite = panne (une seule = simple bruit)
         self.rain_factor = rain_factor
         self.floors = std_floors       # écarts-types minimaux : vitesse, véhicules, PM2.5
         self.zones = {}
@@ -46,7 +48,13 @@ class StreamingDetector:
         alerts = []
 
         # 1) règles de qualité des données (panne de capteur)
-        if _missing(speed) or _missing(veh) or speed > self.max_speed:
+        if _missing(speed) or _missing(veh):
+            st.missing_run += 1
+            st.prev = None
+            st.frozen_run = 0
+            return ["sensor_fault"] if st.missing_run >= self.missing_steps else []
+        st.missing_run = 0
+        if speed > self.max_speed:
             st.prev = None
             st.frozen_run = 0
             return ["sensor_fault"]

@@ -40,9 +40,16 @@ services:
 
   # Spark : un seul conteneur léger, démarré seulement avec --profile spark
   spark:
-    image: apache/spark:3.5.3
+    build:
+      context: .
+      dockerfile: Dockerfile.spark
+    image: tunispulse-spark:1
     container_name: tp-spark
     profiles: ["spark"]
-    mem_limit: 1536m
-    command: sleep infinity
-    volumes: ["./spark_jobs:/opt/spark_jobs", "./ml:/opt/ml", "./data:/opt/data"]
+    command: ["sleep", "infinity"]
+    mem_limit: 2g
+    volumes:
+      - ./spark_jobs:/opt/spark_jobs
+      - ./ml:/opt/ml
+      - ./data:/opt/data
+      - ./simulator:/opt/simulator:ro
