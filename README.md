@@ -159,8 +159,3 @@ Le coût d'un micro-lot est dominé par un surcoût fixe d'environ 5 s. Avec le 
 ## Perspectives
 
 résumé automatique des alertes par LLM, sources de données réelles.
-
-## Captures d'écran
-
-![Dashboard](docs/dashboard.png)
-![Prévisions](docs/previsions.png)
