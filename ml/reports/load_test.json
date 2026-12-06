@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-06T19:42:02",
+  "offline": {
+    "generateur_evt_par_s": 138976,
+    "detecteur_mesures_par_s": 14587,
+    "evenements": 60000
+  },
+  "kafka": [
+    {
+      "debit_cible": 50,
+      "debit_atteint": 50,
+      "messages": 500,
+      "erreurs": 0,
+      "latence_ack_p50_ms": 16.7,
+      "latence_ack_p95_ms": 351.9
+    },
+    {
+      "debit_cible": 200,
+      "debit_atteint": 200,
+      "messages": 2000,
+      "erreurs": 0,
+      "latence_ack_p50_ms": 10.9,
+      "latence_ack_p95_ms": 17.9
+    },
+    {
+      "debit_cible": 500,
+      "debit_atteint": 500,
+      "messages": 5000,
+      "erreurs": 0,
+      "latence_ack_p50_ms": 11.7,
+      "latence_ack_p95_ms": 26.9
+    }
+  ]
+}
